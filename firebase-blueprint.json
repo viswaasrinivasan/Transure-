@@ -1,0 +1,174 @@
+{
+  "entities": {
+    "MerchantFeedStatus": {
+      "title": "MerchantFeedStatus",
+      "description": "Tracks whether the merchant's verification feed is active.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "available": { "type": "boolean" },
+        "updatedAt": { "type": "string", "minLength": 1, "maxLength": 64 }
+      },
+      "required": ["ownerId", "available", "updatedAt"]
+    },
+    "BankTransaction": {
+      "title": "BankTransaction",
+      "description": "An incoming bank credit transaction ingested from Gmail, CSV, SMS, Dynamic QR webhook, or simulator.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "number" },
+        "timestamp": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["SUCCESS", "PENDING", "FAILED"] },
+        "senderId": { "type": "string", "maxLength": 160 },
+        "note": { "type": "string", "maxLength": 300 },
+        "source": { "type": "string", "enum": ["GMAIL_ALERT", "CSV_STATEMENT", "SMS_INGEST", "GATEWAY_WEBHOOK", "SIMULATED"] },
+        "externalId": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["ownerId", "id", "reference", "amount", "timestamp", "status", "senderId", "source"]
+    },
+    "QrOrder": {
+      "title": "QrOrder",
+      "description": "A unique dynamic UPI QR order generated for a merchant sale.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "number" },
+        "vpa": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "merchantName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "customerNote": { "type": "string", "maxLength": 160 },
+        "upiUri": { "type": "string", "minLength": 1, "maxLength": 512 },
+        "status": { "type": "string", "enum": ["PENDING", "PAID"] },
+        "createdAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "paidAt": { "type": "string", "maxLength": 64 },
+        "bankTransactionId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["ownerId", "id", "reference", "amount", "vpa", "merchantName", "customerNote", "upiUri", "status", "createdAt", "paidAt", "bankTransactionId"]
+    },
+    "PaymentClaim": {
+      "title": "PaymentClaim",
+      "description": "A payment verification attempt checked against the merchant's independent bank feeds.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimedAmount": { "type": "number" },
+        "bankAmount": { "type": "number" },
+        "bankStatus": { "type": "string", "enum": ["SUCCESS", "PENDING", "FAILED"] },
+        "bankTimestamp": { "type": "string", "maxLength": 64 },
+        "bankTransactionId": { "type": "string", "maxLength": 128 },
+        "verifiedBySource": { "type": "string", "enum": ["GMAIL_ALERT", "CSV_STATEMENT", "SMS_INGEST", "GATEWAY_WEBHOOK", "SIMULATED"] },
+        "customerOrOrder": { "type": "string", "maxLength": 160 },
+        "claimedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "verifiedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "outcome": { "type": "string", "enum": ["VERIFIED", "AMOUNT_MISMATCH", "NOT_FOUND", "EXPIRED", "DUPLICATE", "FAILED_OR_PENDING"] },
+        "reason": { "type": "string", "maxLength": 400 },
+        "receiptId": { "type": "string", "maxLength": 128 },
+        "duplicateOfClaimId": { "type": "string", "maxLength": 128 },
+        "duplicateOriginalAmount": { "type": "number" },
+        "duplicateOriginalVerifiedAt": { "type": "string", "maxLength": 64 },
+        "source": { "type": "string", "enum": ["STANDARD", "QUICK", "SCAN", "DEMO", "CONCURRENCY_TEST"] }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "reference",
+        "claimedAmount",
+        "bankAmount",
+        "bankStatus",
+        "bankTimestamp",
+        "bankTransactionId",
+        "verifiedBySource",
+        "customerOrOrder",
+        "claimedAt",
+        "verifiedAt",
+        "outcome",
+        "reason",
+        "receiptId",
+        "duplicateOfClaimId",
+        "duplicateOriginalAmount",
+        "duplicateOriginalVerifiedAt",
+        "source"
+      ]
+    },
+    "VerificationReceipt": {
+      "title": "VerificationReceipt",
+      "description": "Immutable receipt issued for a verified UPI payment claim.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claimId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amount": { "type": "number" },
+        "customerOrOrder": { "type": "string", "maxLength": 160 },
+        "claimedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "verifiedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "bankTransactionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "verifiedBySource": { "type": "string", "enum": ["GMAIL_ALERT", "CSV_STATEMENT", "SMS_INGEST", "GATEWAY_WEBHOOK", "SIMULATED"] },
+        "senderId": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["VERIFIED"] }
+      },
+      "required": [
+        "ownerId",
+        "receiptId",
+        "claimId",
+        "reference",
+        "amount",
+        "customerOrOrder",
+        "claimedAt",
+        "verifiedAt",
+        "bankTransactionId",
+        "verifiedBySource",
+        "senderId",
+        "status"
+      ]
+    },
+    "UsedReferenceRecord": {
+      "title": "UsedReferenceRecord",
+      "description": "Lock record preventing duplicate reuse of a verified UTR reference.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reference": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "claimId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "receiptId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "verifiedAt": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "verifiedBySource": { "type": "string", "enum": ["GMAIL_ALERT", "CSV_STATEMENT", "SMS_INGEST", "GATEWAY_WEBHOOK", "SIMULATED"] }
+      },
+      "required": ["ownerId", "reference", "claimId", "receiptId", "amount", "verifiedAt", "verifiedBySource"]
+    }
+  },
+  "firestore": {
+    "/merchants/{merchantId}/meta/{docId}": {
+      "schema": { "$ref": "MerchantFeedStatus" },
+      "description": "Merchant feed availability metadata document (`feedStatus`)."
+    },
+    "/merchants/{merchantId}/transactions/{txId}": {
+      "schema": { "$ref": "BankTransaction" },
+      "description": "Merchant bank feed credit transactions."
+    },
+    "/merchants/{merchantId}/qrOrders/{orderId}": {
+      "schema": { "$ref": "QrOrder" },
+      "description": "Dynamic UPI QR orders created by the merchant."
+    },
+    "/merchants/{merchantId}/claims/{claimId}": {
+      "schema": { "$ref": "PaymentClaim" },
+      "description": "Merchant payment verification claims and outcomes."
+    },
+    "/merchants/{merchantId}/receipts/{receiptId}": {
+      "schema": { "$ref": "VerificationReceipt" },
+      "description": "Immutable verification receipts for verified claims."
+    },
+    "/merchants/{merchantId}/usedReferences/{refKey}": {
+      "schema": { "$ref": "UsedReferenceRecord" },
+      "description": "Locked UTR reference records preventing replay/reuse."
+    }
+  }
+}

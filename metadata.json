@@ -1,0 +1,6 @@
+{
+  "name": "Transure",
+  "description": "Don't trust the screenshot. Trust the transaction. A simulated UPI payment verification prototype for small merchants in India.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

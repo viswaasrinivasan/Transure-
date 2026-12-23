@@ -1,0 +1,238 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(merchantId) {
+      return isSignedIn()
+        && request.auth.uid == merchantId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isOptString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isOptNumber(val, maxVal) {
+      return val == null || ((val is int || val is float) && val >= 0 && val <= maxVal);
+    }
+
+    function isFeedSource(val) {
+      return val in ['GMAIL_ALERT', 'CSV_STATEMENT', 'SMS_INGEST', 'GATEWAY_WEBHOOK', 'SIMULATED'];
+    }
+
+    function isBankStatus(val) {
+      return val in ['SUCCESS', 'PENDING', 'FAILED'];
+    }
+
+    function isOutcome(val) {
+      return val in ['VERIFIED', 'AMOUNT_MISMATCH', 'NOT_FOUND', 'EXPIRED', 'DUPLICATE', 'FAILED_OR_PENDING'];
+    }
+
+    function isClaimSource(val) {
+      return val in ['STANDARD', 'QUICK', 'SCAN', 'DEMO', 'CONCURRENCY_TEST'];
+    }
+
+    function isValidMerchantFeedStatus(data, merchantId) {
+      return data.keys().hasAll(['ownerId', 'available', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'available', 'updatedAt'])
+        && data.ownerId == merchantId
+        && data.available is bool
+        && data.updatedAt is string && data.updatedAt.size() >= 1 && data.updatedAt.size() <= 64;
+    }
+
+    function isValidBankTransaction(data, merchantId) {
+      return data.keys().hasAll(['ownerId', 'id', 'reference', 'amount', 'timestamp', 'status', 'senderId', 'source'])
+        && data.keys().hasOnly(['ownerId', 'id', 'reference', 'amount', 'timestamp', 'status', 'senderId', 'note', 'source', 'externalId'])
+        && data.ownerId == merchantId
+        && isValidId(data.id)
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 128
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000
+        && data.timestamp is string && data.timestamp.size() >= 1 && data.timestamp.size() <= 64
+        && isBankStatus(data.status)
+        && data.senderId is string && data.senderId.size() <= 160
+        && (!('note' in data) || isOptString(data.note, 300))
+        && isFeedSource(data.source)
+        && (!('externalId' in data) || isOptString(data.externalId, 200));
+    }
+
+    function isValidQrOrder(data, merchantId) {
+      return data.keys().hasAll(['ownerId', 'id', 'reference', 'amount', 'vpa', 'merchantName', 'customerNote', 'upiUri', 'status', 'createdAt', 'paidAt', 'bankTransactionId'])
+        && data.keys().hasOnly(['ownerId', 'id', 'reference', 'amount', 'vpa', 'merchantName', 'customerNote', 'upiUri', 'status', 'createdAt', 'paidAt', 'bankTransactionId'])
+        && data.ownerId == merchantId
+        && isValidId(data.id)
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 128
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000
+        && data.vpa is string && data.vpa.size() >= 1 && data.vpa.size() <= 120
+        && data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 100
+        && data.customerNote is string && data.customerNote.size() <= 160
+        && data.upiUri is string && data.upiUri.size() >= 1 && data.upiUri.size() <= 512
+        && data.status in ['PENDING', 'PAID']
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && isOptString(data.paidAt, 64)
+        && isOptString(data.bankTransactionId, 128);
+    }
+
+    function isValidPaymentClaim(data, merchantId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'reference', 'claimedAmount', 'bankAmount', 'bankStatus',
+          'bankTimestamp', 'bankTransactionId', 'verifiedBySource', 'customerOrOrder',
+          'claimedAt', 'verifiedAt', 'outcome', 'reason', 'receiptId',
+          'duplicateOfClaimId', 'duplicateOriginalAmount', 'duplicateOriginalVerifiedAt', 'source'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'reference', 'claimedAmount', 'bankAmount', 'bankStatus',
+          'bankTimestamp', 'bankTransactionId', 'verifiedBySource', 'customerOrOrder',
+          'claimedAt', 'verifiedAt', 'outcome', 'reason', 'receiptId',
+          'duplicateOfClaimId', 'duplicateOriginalAmount', 'duplicateOriginalVerifiedAt', 'source'
+        ])
+        && data.ownerId == merchantId
+        && isValidId(data.id)
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 128
+        && (data.claimedAmount is int || data.claimedAmount is float) && data.claimedAmount > 0 && data.claimedAmount <= 100000000
+        && isOptNumber(data.bankAmount, 100000000)
+        && (data.bankStatus == null || isBankStatus(data.bankStatus))
+        && isOptString(data.bankTimestamp, 64)
+        && isOptString(data.bankTransactionId, 128)
+        && (data.verifiedBySource == null || isFeedSource(data.verifiedBySource))
+        && data.customerOrOrder is string && data.customerOrOrder.size() <= 160
+        && data.claimedAt is string && data.claimedAt.size() >= 1 && data.claimedAt.size() <= 64
+        && data.verifiedAt is string && data.verifiedAt.size() >= 1 && data.verifiedAt.size() <= 64
+        && isOutcome(data.outcome)
+        && data.reason is string && data.reason.size() <= 400
+        && isOptString(data.receiptId, 128)
+        && isOptString(data.duplicateOfClaimId, 128)
+        && isOptNumber(data.duplicateOriginalAmount, 100000000)
+        && isOptString(data.duplicateOriginalVerifiedAt, 64)
+        && isClaimSource(data.source);
+    }
+
+    function isValidReceipt(data, merchantId) {
+      return data.keys().hasAll([
+          'ownerId', 'receiptId', 'claimId', 'reference', 'amount', 'customerOrOrder',
+          'claimedAt', 'verifiedAt', 'bankTransactionId', 'verifiedBySource', 'senderId', 'status'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'receiptId', 'claimId', 'reference', 'amount', 'customerOrOrder',
+          'claimedAt', 'verifiedAt', 'bankTransactionId', 'verifiedBySource', 'senderId', 'status'
+        ])
+        && data.ownerId == merchantId
+        && isValidId(data.receiptId)
+        && isValidId(data.claimId)
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 128
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000
+        && data.customerOrOrder is string && data.customerOrOrder.size() <= 160
+        && data.claimedAt is string && data.claimedAt.size() >= 1 && data.claimedAt.size() <= 64
+        && data.verifiedAt is string && data.verifiedAt.size() >= 1 && data.verifiedAt.size() <= 64
+        && data.bankTransactionId is string && data.bankTransactionId.size() >= 1 && data.bankTransactionId.size() <= 128
+        && isFeedSource(data.verifiedBySource)
+        && data.senderId is string && data.senderId.size() <= 160
+        && data.status == 'VERIFIED';
+    }
+
+    function isValidUsedReference(data, merchantId) {
+      return data.keys().hasAll([
+          'ownerId', 'reference', 'claimId', 'receiptId', 'amount', 'verifiedAt', 'verifiedBySource'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'reference', 'claimId', 'receiptId', 'amount', 'verifiedAt', 'verifiedBySource'
+        ])
+        && data.ownerId == merchantId
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 128
+        && isValidId(data.claimId)
+        && isValidId(data.receiptId)
+        && (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000
+        && data.verifiedAt is string && data.verifiedAt.size() >= 1 && data.verifiedAt.size() <= 64
+        && isFeedSource(data.verifiedBySource);
+    }
+
+    match /merchants/{merchantId} {
+      match /meta/{docId} {
+        allow get: if isVerifiedOwner(merchantId) && isValidId(docId);
+        allow list: if isVerifiedOwner(merchantId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(merchantId) && isValidId(docId) && isValidMerchantFeedStatus(incoming(), merchantId);
+        allow update: if isVerifiedOwner(merchantId)
+          && isValidId(docId)
+          && isValidMerchantFeedStatus(incoming(), merchantId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['available', 'updatedAt']);
+        allow delete: if isVerifiedOwner(merchantId) && isValidId(docId);
+      }
+
+      match /transactions/{txId} {
+        allow get: if isVerifiedOwner(merchantId) && isValidId(txId);
+        allow list: if isVerifiedOwner(merchantId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(merchantId) && isValidId(txId) && isValidBankTransaction(incoming(), merchantId);
+        allow update: if isVerifiedOwner(merchantId)
+          && isValidId(txId)
+          && isValidBankTransaction(incoming(), merchantId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().reference == existing().reference
+          && incoming().source == existing().source
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'timestamp', 'note']);
+        allow delete: if isVerifiedOwner(merchantId) && isValidId(txId);
+      }
+
+      match /qrOrders/{orderId} {
+        allow get: if isVerifiedOwner(merchantId) && isValidId(orderId);
+        allow list: if isVerifiedOwner(merchantId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(merchantId) && isValidId(orderId) && isValidQrOrder(incoming(), merchantId);
+        allow update: if isVerifiedOwner(merchantId)
+          && isValidId(orderId)
+          && isValidQrOrder(incoming(), merchantId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().reference == existing().reference
+          && incoming().createdAt == existing().createdAt
+          && existing().status == 'PENDING'
+          && incoming().status == 'PAID'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paidAt', 'bankTransactionId']);
+        allow delete: if isVerifiedOwner(merchantId) && isValidId(orderId);
+      }
+
+      match /claims/{claimId} {
+        allow get: if isVerifiedOwner(merchantId) && isValidId(claimId);
+        allow list: if isVerifiedOwner(merchantId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(merchantId) && isValidId(claimId) && isValidPaymentClaim(incoming(), merchantId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(merchantId) && isValidId(claimId);
+      }
+
+      match /receipts/{receiptId} {
+        allow get: if isVerifiedOwner(merchantId) && isValidId(receiptId);
+        allow list: if isVerifiedOwner(merchantId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(merchantId) && isValidId(receiptId) && isValidReceipt(incoming(), merchantId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(merchantId) && isValidId(receiptId);
+      }
+
+      match /usedReferences/{refKey} {
+        allow get: if isVerifiedOwner(merchantId) && isValidId(refKey);
+        allow list: if isVerifiedOwner(merchantId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(merchantId) && isValidId(refKey) && isValidUsedReference(incoming(), merchantId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(merchantId) && isValidId(refKey);
+      }
+    }
+  }
+}
